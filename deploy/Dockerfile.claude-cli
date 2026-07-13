@@ -1,0 +1,21 @@
+# Derived image: your Hermes fork + the Claude Code CLI baked in.
+#
+# Build the fork image first (from the repo root of your checkout):
+#   docker build -t hermes-fork:latest .
+# Then build this on top:
+#   docker build -f deploy/Dockerfile.claude-cli -t hermes-claude:latest .
+#
+# The `claude` binary is what your claude-cli provider shells out to. It is
+# NOT in the stock image, so we install it here. Auth is supplied at RUN time
+# via CLAUDE_CODE_OAUTH_TOKEN (see docker-compose.yml) - no login inside the
+# image, so the image stays credential-free and safe to store/rebuild.
+FROM hermes-fork:latest
+
+USER root
+# Claude Code ships as an npm package; the base image already has Node 22.
+RUN npm install -g @anthropic-ai/claude-code \
+    && ln -sf "$(npm root -g)/@anthropic-ai/claude-code/cli.js" /usr/local/bin/claude 2>/dev/null || true \
+    && claude --version || true
+# s6-overlay /init (inherited ENTRYPOINT) re-drops to the hermes user per
+# service, so we do not set USER here - leaving root lets stage2 chown the
+# volume on first boot exactly like the base image expects.

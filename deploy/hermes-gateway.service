@@ -1,0 +1,36 @@
+# NATIVE (non-Docker) alternative: run the gateway straight on the EC2 host
+# under systemd. This is the simplest path GIVEN you already ran
+# `claude setup-token` as this host user - the claude-cli provider then finds
+# ~/.claude/.credentials.json with zero extra plumbing.
+#
+# Install:
+#   sudo cp hermes-gateway.service /etc/systemd/system/
+#   # edit User= and the paths below to match your box, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now hermes-gateway
+#   journalctl -u hermes-gateway -f
+[Unit]
+Description=Hermes Agent gateway (fork + claude-cli)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+# Point at your fork checkout and its uv venv.
+WorkingDirectory=/home/ubuntu/hermes-agent
+Environment=HERMES_HOME=/home/ubuntu/.hermes
+# claude-cli needs the `claude` binary + node on PATH for this user.
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Foreground gateway; systemd supervises restarts (equivalent to s6 in Docker).
+ExecStart=/home/ubuntu/hermes-agent/venv/bin/hermes gateway run --no-supervise
+Restart=always
+RestartSec=3
+# Basic hardening.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+
+[Install]
+WantedBy=multi-user.target
